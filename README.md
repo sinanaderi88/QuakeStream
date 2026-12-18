@@ -10,28 +10,37 @@ The main objective was to build and test a practical streaming workflow, includi
 
 ## Architecture
 
-```text
-USGS Earthquake Feed (GeoJSON)
-              |
-              v
-       Python Producer
-              |
-              v
-     Kafka: earthquakes.raw
-              |
-              v
-       Python Consumer
-       - Validation
-       - Normalization
-       - Version handling
-       - Geographic enrichment
-              |
-              v
-           ClickHouse
-              |
-              v
-        Apache Superset
+The pipeline separates data ingestion, message streaming, event processing, and analytical storage into independent components.
+
+```mermaid
+flowchart LR
+    USGS["USGS Earthquake Feed<br/>GeoJSON"] -->|"Poll every 60 seconds"| P["Python Producer"]
+
+    P -->|"Publish JSON events"| K[("Apache Kafka<br/>earthquakes.raw")]
+
+    K -->|"Consume messages"| C["Python Consumer"]
+
+    C --> V["Validation &<br/>Normalization"]
+    V --> G["Geographic<br/>Enrichment"]
+
+    G -->|"Insert processed events"| CH[("ClickHouse<br/>earthquake_events")]
+
+    CH -->|"SQL queries"| S["Apache Superset"]
+
+    S --> D["Charts &<br/>Dashboard"]
+
+    NE[("Natural Earth<br/>Country Boundaries")] -.->|"Local reference data"| G
 ```
+
+**Component responsibilities:**
+
+- **USGS:** Provides earthquake event data through its GeoJSON feed.
+- **Producer:** Polls the source, tracks event versions, and publishes messages to Kafka.
+- **Kafka:** Buffers and transports events between ingestion and processing.
+- **Consumer:** Validates, normalizes, and enriches events before storing them.
+- **Natural Earth + Shapely:** Provide local geographic enrichment by assigning continents from event coordinates.
+- **ClickHouse:** Stores processed earthquake events for analytical queries.
+- **Superset:** Connects to ClickHouse to explore and visualize earthquake activity.
 
 ## Technology Stack
 
